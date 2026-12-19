@@ -156,7 +156,8 @@ func TestInputLamps(t *testing.T) {
 	}
 
 	const soon = 10 * time.Second
-	wait("not connected", "", 40*time.Second) // a cold browser starts slowly
+	// The first start of a browser on a fresh CI machine takes up to 40 s.
+	wait("not connected", "", 2*time.Minute)
 	sp.set(true, "aux")
 	wait("connected, on AUX", "aux", soon)
 	press("input_usb")
