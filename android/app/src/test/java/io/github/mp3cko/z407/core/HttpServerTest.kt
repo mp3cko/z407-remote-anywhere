@@ -66,7 +66,7 @@ class HttpServerTest {
         val status = ask("GET", "/api/status")
         assertEquals(200, status.status)
         assertEquals("application/json", status.type)
-        assertEquals("{\"connected\":true,\"note\":\"\",\"phase\":\"connected\",\"problem\":\"\",\"volume\":50}\n", status.body)
+        assertEquals("{\"connected\":true,\"input\":\"\",\"note\":\"\",\"phase\":\"connected\",\"problem\":\"\",\"volume\":50}\n", status.body)
         assertEquals("{\"success\":true}\n", ask("POST", "/api/vol_up").body)
         assertEquals("{\"urls\":[\"http://192.168.1.30:5000\"]}\n", ask("GET", "/api/addrs").body)
         assertEquals(404, ask("GET", "/api/events").status)

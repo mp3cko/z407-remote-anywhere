@@ -38,10 +38,11 @@ class ApiTest {
 
     @Test
     fun status() {
-        check(disconnectedApi().handle("GET", "/api/status", null), 200, "{\"connected\":false,\"note\":\"\",\"phase\":\"waiting\",\"problem\":\"\",\"volume\":50}\n")
+        check(disconnectedApi().handle("GET", "/api/status", null), 200, "{\"connected\":false,\"input\":\"\",\"note\":\"\",\"phase\":\"waiting\",\"problem\":\"\",\"volume\":50}\n")
         val api = connectedApi()
         api.handle("POST", "/api/vol_up", null)
-        check(api.handle("GET", "/api/status", null), 200, "{\"connected\":true,\"note\":\"\",\"phase\":\"connected\",\"problem\":\"\",\"volume\":55}\n")
+        dialer.events(0).onNotify(byteArrayOf(0xd4.toByte(), 0, 2))
+        check(api.handle("GET", "/api/status", null), 200, "{\"connected\":true,\"input\":\"aux\",\"note\":\"\",\"phase\":\"connected\",\"problem\":\"\",\"volume\":55}\n")
         check(api.handle("GET", "/api/log", null), 200, "{\"lines\":[],\"next\":0}\n")
         assertEquals(405, api.handle("POST", "/api/log", null).status)
     }
@@ -67,7 +68,7 @@ class ApiTest {
         check(api.handle("GET", "/api/log", null, "junk"), 200, all)
         check(
             api.handle("GET", "/api/status", null), 200,
-            "{\"connected\":false,\"note\":\"Asking desk:2407 to release the speakers\",\"phase\":\"waiting\",\"problem\":\"\",\"volume\":50}\n",
+            "{\"connected\":false,\"input\":\"\",\"note\":\"Asking desk:2407 to release the speakers\",\"phase\":\"waiting\",\"problem\":\"\",\"volume\":50}\n",
         )
     }
 
@@ -174,7 +175,7 @@ class ApiTest {
         // Asked again: it has nothing to give, and says so.
         check(api.handle("POST", "/api/disconnect", null), 200, "{\"held\":false,\"success\":true}\n")
         // Released: the page says so, whatever the manager is doing, and commands are refused.
-        check(api.handle("GET", "/api/status", null), 200, "{\"connected\":false,\"note\":\"\",\"phase\":\"released\",\"problem\":\"\",\"volume\":50}\n")
+        check(api.handle("GET", "/api/status", null), 200, "{\"connected\":false,\"input\":\"\",\"note\":\"\",\"phase\":\"released\",\"problem\":\"\",\"volume\":50}\n")
         assertEquals(404, api.handle("POST", "/api/vol_up", null).status)
         check(api.handle("POST", "/api/reconnect", null), 200, "{\"success\":true}\n")
         assertEquals(false, released)

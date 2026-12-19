@@ -12,8 +12,8 @@ const (
 type Command []byte
 
 var (
-	Handshake      = Command{0x84, 0x05}
-	KeepAliveReply = Command{0x84, 0x00}
+	Handshake      = Command{0x84, 0x05} // first step of the handshake
+	HandshakeAck   = Command{0x84, 0x00} // second step, answers NotifyHandshake
 	BassUp         = Command{0x80, 0x00}
 	BassDown       = Command{0x80, 0x01}
 	VolumeUp       = Command{0x80, 0x02}
@@ -28,8 +28,47 @@ var (
 	FactoryReset   = Command{0x83, 0x00}
 )
 
-// Notifications sent by the speaker on ResponseUUID.
-var (
-	NotifyKeepAlive = []byte{0xd4, 0x05, 0x01}
-	NotifyReady     = []byte{0xd4, 0x00, 0x01}
+// NotifyHandshake is the speaker's answer to Handshake, sent on ResponseUUID
+// like all its notifications. Without a HandshakeAck it soon disconnects.
+var NotifyHandshake = []byte{0xd4, 0x05, 0x01}
+
+// The inputs of the speakers, as the HTTP API names them.
+const (
+	Bluetooth = "bluetooth"
+	Aux       = "aux"
+	USB       = "usb"
 )
+
+// ReadyInput reports whether data is the notification that ends the
+// handshake (d4 00 xx), and the active input it names.
+func ReadyInput(data []byte) (input string, ok bool) {
+	if len(data) != 3 || data[0] != 0xd4 || data[1] != 0x00 {
+		return "", false
+	}
+	switch data[2] {
+	case 0x01:
+		return Bluetooth, true
+	case 0x02:
+		return Aux, true
+	case 0x03:
+		return USB, true
+	}
+	return "", false
+}
+
+// ChangedInput reports whether data is the notification that the speakers
+// have switched to another input (cf xx), and which one.
+func ChangedInput(data []byte) (input string, ok bool) {
+	if len(data) != 2 || data[0] != 0xcf {
+		return "", false
+	}
+	switch data[1] {
+	case 0x04:
+		return Bluetooth, true
+	case 0x05:
+		return Aux, true
+	case 0x06:
+		return USB, true
+	}
+	return "", false
+}

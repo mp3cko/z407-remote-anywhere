@@ -9,13 +9,16 @@ class NotConnectedException : IOException("speakers not connected")
  * Connection state and estimated volume (0-100). While not connected,
  * [phase] is the phase of the attempt under way ([SpeakerManager.PHASE_SEARCHING],
  * [SpeakerManager.PHASE_CONNECTING], or "" between attempts) and [problem]
- * what went wrong with the last one ("" when nothing did).
+ * what went wrong with the last one ("" when nothing did). [input] is the
+ * active input as the speakers told it ([Protocol.BLUETOOTH], [Protocol.AUX]
+ * or [Protocol.USB]), "" while not connected or not told yet.
  */
 data class Status(
     val connected: Boolean,
     val volume: Int,
     val phase: String = "",
     val problem: String = "",
+    val input: String = "",
 )
 
 /**
@@ -52,7 +55,8 @@ class SpeakerManager(
     private var found = false // the latest attempt has seen the speakers
     private var problem = "" // what went wrong with the last attempt
     private var dropped = false // current attempt lost its connection
-    private var pendingKeepAlive = false // keep-alive received before dial returned
+    private var pendingAck = false // handshake answer received before dial returned
+    private var input = "" // active input as the speakers last told; "" = not yet
     private var attempt = 0 // generation of the current attempt; stale callbacks are ignored
     private var volume = 50
     private var wake = false // the current connection was lost
@@ -142,7 +146,8 @@ class SpeakerManager(
             link = null
             connected = false
             dropped = false
-            pendingKeepAlive = false
+            pendingAck = false
+            input = ""
             phase = PHASE_SEARCHING
             found = false
             wake = false // discard wake-ups belonging to the previous connection
@@ -185,8 +190,8 @@ class SpeakerManager(
             if (attempt == id && !dropped && !stopped) {
                 link = l
                 connected = true
-                pending = pendingKeepAlive
-                pendingKeepAlive = false
+                pending = pendingAck
+                pendingAck = false
                 accepted = true
                 problem = ""
             } else {
@@ -227,7 +232,7 @@ class SpeakerManager(
 
     private fun reply(l: Link) {
         try {
-            l.write(Protocol.KEEP_ALIVE_REPLY)
+            l.write(Protocol.HANDSHAKE_ACK)
         } catch (_: IOException) {
             fail(l)
         }
@@ -235,17 +240,21 @@ class SpeakerManager(
 
     private fun onNotify(id: Int, data: ByteArray) {
         var answerOn: Link? = null
+        val ready = Protocol.readyInput(data)
+        val changed = Protocol.changedInput(data)
         synchronized(lock) {
             if (id != attempt) return
             when {
-                data.contentEquals(Protocol.NOTIFY_KEEP_ALIVE) -> {
+                data.contentEquals(Protocol.NOTIFY_HANDSHAKE) -> {
                     answerOn = link
-                    if (answerOn == null) pendingKeepAlive = true
+                    if (answerOn == null) pendingAck = true
                 }
-                data.contentEquals(Protocol.NOTIFY_READY) -> {
+                ready != null -> {
                     connected = true
                     dropped = false
+                    input = ready
                 }
+                changed != null -> input = changed
             }
         }
         answerOn?.let { reply(it) }
@@ -278,7 +287,7 @@ class SpeakerManager(
     }
 
     fun status(): Status = synchronized(lock) {
-        if (connected) Status(true, volume) else Status(false, volume, phase, problem)
+        if (connected) Status(true, volume, input = input) else Status(false, volume, phase, problem)
     }
 
     @Throws(IOException::class)

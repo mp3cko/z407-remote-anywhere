@@ -831,6 +831,16 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
     volText.textContent = String(pct).padStart(2, '0');
   }
 
+  // The lamps above the input keys: name is 'bluetooth', 'aux' or 'usb', or
+  // '' while the active input is not known.
+  function showInput(name) {
+    for (const btn of document.querySelectorAll('button[data-input]')) {
+      const on = btn.dataset.cmd === 'input_' + name;
+      btn.setAttribute('aria-pressed', on);
+      btn.parentElement.querySelector('.led').classList.toggle('lit', on);
+    }
+  }
+
   // The message line of the display. say() shows a passing note; between
   // notes the line shows what the app is doing about the connection (asking
   // another computer for the speakers, say) or what keeps it from connecting.
@@ -893,11 +903,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
       const data = await res.json().catch(() => ({}));
       if (data.success) {
         say(cmd === 'reconnect' ? 'Reconnecting' : 'Sent');
-        if ('input' in btn.dataset) {
-          document.querySelectorAll('.cell .led').forEach((led) =>
-            led.classList.toggle('lit', led.parentElement === btn.parentElement));
-        }
-        setTimeout(refresh, 400);
+        // Light the lamp at once; the speakers take up to a third of a second
+        // to switch and tell, and what they told then counts.
+        const input = 'input' in btn.dataset;
+        if (input) showInput(cmd.slice('input_'.length));
+        setTimeout(refresh, input ? 800 : 400);
       } else say(data.error || 'Request failed', true);
     } catch {
       api(false);
@@ -921,9 +931,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
       else if (data.note) setStanding(data.note, false);
       else setStanding(data.connected ? '' : data.problem || '', true);
       if (typeof data.volume === 'number') showVolume(data.volume);
+      showInput(data.input || '');
     } catch {
       api(false);
       conn.classList.remove('released');
+      showInput('');
       $('reconnect').hidden = true;
       showStuck(false);
       showConn('', stopped ? 'App closed' : 'App unreachable');

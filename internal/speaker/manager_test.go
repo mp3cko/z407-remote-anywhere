@@ -216,7 +216,7 @@ func TestVolumeClamp(t *testing.T) {
 	}
 }
 
-func TestKeepAliveReplyAndReady(t *testing.T) {
+func TestHandshakeAckAndReady(t *testing.T) {
 	d := &fakeDialer{}
 	m, _, _ := start(t, d)
 	waitConnected(t, m)
@@ -233,7 +233,7 @@ func TestKeepAliveReplyAndReady(t *testing.T) {
 	}
 }
 
-func TestKeepAliveDuringDialIsDeferred(t *testing.T) {
+func TestHandshakeAckDuringDialIsDeferred(t *testing.T) {
 	d := &fakeDialer{prepare: func(l *fakeLink, h Handler) {
 		h.OnNotify([]byte{0xd4, 0x05, 0x01}) // before Dial returns
 	}}
@@ -660,4 +660,40 @@ func (d *ctxDialer) Dial(ctx context.Context, _ Handler) (Link, error) {
 	<-ctx.Done()
 	d.cancelled.Add(1)
 	return nil, ctx.Err()
+}
+
+func TestInputFollowsTheSpeakers(t *testing.T) {
+	d := &fakeDialer{}
+	m, _, _ := start(t, d)
+	waitConnected(t, m)
+	if in := m.Input(); in != "" {
+		t.Fatalf("input before the speakers told it: %q", in)
+	}
+	for _, c := range []struct {
+		data []byte
+		want string
+	}{
+		{[]byte{0xd4, 0x00, 0x02}, "aux"}, // on connecting
+		{[]byte{0xcf, 0x0b}, "aux"},       // not about the input
+		{[]byte{0xc1, 0x03}, "aux"},       // command received, not switched yet
+		{[]byte{0xcf, 0x06}, "usb"},
+		{[]byte{0xcf, 0x04}, "bluetooth"},
+	} {
+		d.handler(0).OnNotify(c.data)
+		if in := m.Input(); in != c.want {
+			t.Fatalf("after %x: input %q, want %q", c.data, in, c.want)
+		}
+	}
+	m.Release()
+	if in := m.Input(); in != "" {
+		t.Fatalf("input after Release: %q", in)
+	}
+	// The next connection starts without the old one's input, and late
+	// notifications of the old one do not count.
+	m.Reconnect()
+	waitConnected(t, m)
+	d.handler(0).OnNotify([]byte{0xcf, 0x05})
+	if in := m.Input(); in != "" {
+		t.Fatalf("input after Reconnect: %q", in)
+	}
 }

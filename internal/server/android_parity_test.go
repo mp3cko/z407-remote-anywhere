@@ -14,7 +14,7 @@ import (
 // bodies, so a change here must be made there too.
 func TestBodiesSharedWithAndroid(t *testing.T) {
 	q := url.QueryEscape
-	connected := func() *fakeSpeaker { return &fakeSpeaker{connected: true, volume: 55} }
+	connected := func() *fakeSpeaker { return &fakeSpeaker{connected: true, volume: 55, input: "aux"} }
 	failing := connected()
 	failing.err = errors.New("write 8002: boom")
 	withPeers := New(&fakeSpeaker{}, quiet)
@@ -29,13 +29,13 @@ func TestBodiesSharedWithAndroid(t *testing.T) {
 		body   string
 	}{
 		{"status", func() *fakeSpeaker { return &fakeSpeaker{volume: 50} }, "GET", "/api/status", 200,
-			`{"connected":false,"note":"","phase":"waiting","problem":"","volume":50}`},
+			`{"connected":false,"input":"","note":"","phase":"waiting","problem":"","volume":50}`},
 		{"status searching", func() *fakeSpeaker {
 			return &fakeSpeaker{volume: 50, phase: "searching", problem: "Speakers not found"}
 		},
-			"GET", "/api/status", 200, `{"connected":false,"note":"","phase":"searching","problem":"Speakers not found","volume":50}`},
+			"GET", "/api/status", 200, `{"connected":false,"input":"","note":"","phase":"searching","problem":"Speakers not found","volume":50}`},
 		{"status connected", connected, "GET", "/api/status", 200,
-			`{"connected":true,"note":"","phase":"connected","problem":"","volume":55}`},
+			`{"connected":true,"input":"aux","note":"","phase":"connected","problem":"","volume":55}`},
 		{"no log", connected, "GET", "/api/log", 200, `{"lines":[],"next":0}`},
 		{"command", connected, "POST", "/api/vol_up", 200, `{"success":true}`},
 		{"not connected", func() *fakeSpeaker { return &fakeSpeaker{} }, "POST", "/api/vol_up", 404,
@@ -60,7 +60,7 @@ func TestBodiesSharedWithAndroid(t *testing.T) {
 		{"reconnect", connected, "POST", "/api/reconnect", 200, `{"success":true}`},
 		{"ask again", func() *fakeSpeaker { return &fakeSpeaker{phase: "searching"} }, "POST", "/api/takeover", 200, `{"success":true}`},
 		{"status released", func() *fakeSpeaker { return &fakeSpeaker{volume: 50, phase: "released"} },
-			"GET", "/api/status", 200, `{"connected":false,"note":"","phase":"released","problem":"","volume":50}`},
+			"GET", "/api/status", 200, `{"connected":false,"input":"","note":"","phase":"released","problem":"","volume":50}`},
 	} {
 		rec := do(New(c.h(), quiet), c.method, c.path)
 		if rec.Code != c.code || rec.Body.String() != c.body+"\n" {
@@ -85,7 +85,7 @@ func TestBodiesSharedWithAndroid(t *testing.T) {
 		"/api/log?after=junk": `{"lines":[{"level":"info","n":1,"text":"Searching","time":"21:04:05"},` +
 			`{"level":"error","n":2,"text":"Dial failed: \"x\" \u003cy\u003e","time":"21:04:05"},` +
 			`{"level":"ok","n":3,"text":"Connected to Z407","time":"21:04:05"}],"next":3}`,
-		"/api/status": `{"connected":false,"note":"Asking desk:5000 to release the speakers","phase":"waiting","problem":"","volume":50}`,
+		"/api/status": `{"connected":false,"input":"","note":"Asking desk:5000 to release the speakers","phase":"waiting","problem":"","volume":50}`,
 	} {
 		if rec := do(withLog, "GET", path); rec.Code != 200 || rec.Body.String() != want+"\n" {
 			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)

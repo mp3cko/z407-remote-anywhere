@@ -112,7 +112,7 @@ class Api(
     private fun status(): ApiResponse {
         val s = speaker.status()
         if (released()) {
-            return json(200, "connected" to false, "note" to notice(), "phase" to "released", "problem" to "", "volume" to s.volume)
+            return json(200, "connected" to false, "input" to "", "note" to notice(), "phase" to "released", "problem" to "", "volume" to s.volume)
         }
         val phase = when {
             s.connected -> "connected"
@@ -120,7 +120,7 @@ class Api(
             else -> s.phase
         }
         return json(
-            200, "connected" to s.connected, "note" to notice(), "phase" to phase, "problem" to s.problem,
+            200, "connected" to s.connected, "input" to s.input, "note" to notice(), "phase" to phase, "problem" to s.problem,
             "volume" to s.volume,
         )
     }

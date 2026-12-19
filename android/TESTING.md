@@ -6,9 +6,9 @@ The Bluetooth side cannot be tested automatically. With a phone and the speakers
 2. With Bluetooth switched off, start the app: it offers to switch Bluetooth on.
 3. Speakers on, nothing else connected to their control channel: within about 15 seconds the display shows "Connected" and the Signal lamp is green.
 4. Volume up and down: the speakers react and the volume estimate moves in steps of 5. Bass up and down, play/pause, next, previous: the speakers react.
-5. BT, AUX, USB: the speakers switch input and the lamp above the pressed key lights.
+5. BT, AUX, USB: the speakers switch input and the lamp above the pressed key lights. Close the app, switch the input with another controller and open the app again: once connected, the lamp of the active input lights by itself.
 6. Pair: after confirming, the speakers enter pairing mode. (Reset erases the speakers' pairings; test it only if you mean to.)
-7. Leave the app open for five minutes: it stays connected (keep-alives are answered).
+7. Leave the app open for five minutes: it stays connected (the handshake is acknowledged).
 8. Switch the speakers off: the display shows "Not connected". Switch them on: the app reconnects by itself.
 9. Press Home, then turn the screen off: the speakers are let go of (another controller, for example the desktop app, can connect), and the log says why. Turn the screen on without unlocking: the notification says "Released while the screen is off" for a moment, then the app finds the speakers again and it says "Z407 · Connected"; its three keys (volume down, play/pause, volume up) work and the volume in its text follows. With the desktop app connected meanwhile, turning the screen on does not take the speakers from it, also when the remote was on screen as the screen went off and you unlock straight back into it; only opening the app (from the launcher or recent apps) or Reconnect asks for them. Tap it: the app opens. Expand the notification and press Quit: the app closes, the notification goes, and another controller (for example the desktop app) can now connect. Open the app again and swipe it away in the recent apps: the same happens.
 10. Rotate the phone and switch the system between light and dark: the remote follows, and the connection survives the rotation.

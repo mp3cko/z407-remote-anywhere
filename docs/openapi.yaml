@@ -45,7 +45,7 @@ paths:
     get:
       tags: [Speakers]
       operationId: getStatus
-      summary: State of the connection and the volume
+      summary: State of the connection, the active input and the volume
       description: The remote's page asks for this about once a second.
       responses:
         "200":
@@ -55,11 +55,11 @@ paths:
               schema: { $ref: "#/components/schemas/Status" }
               examples:
                 connected:
-                  value: { connected: true, note: "", phase: connected, problem: "", volume: 50 }
+                  value: { connected: true, input: usb, note: "", phase: connected, problem: "", volume: 50 }
                 searching:
-                  value: { connected: false, note: "", phase: searching, problem: "", volume: 50 }
+                  value: { connected: false, input: "", note: "", phase: searching, problem: "", volume: 50 }
                 released:
-                  value: { connected: false, note: "", phase: released, problem: "", volume: 50 }
+                  value: { connected: false, input: "", note: "", phase: released, problem: "", volume: 50 }
 
   /api/{command}:
     post:
@@ -339,10 +339,17 @@ components:
 
     Status:
       type: object
-      required: [connected, note, phase, problem, volume]
+      required: [connected, input, note, phase, problem, volume]
       properties:
         connected:
           type: boolean
+        input:
+          type: string
+          enum: [bluetooth, aux, usb, ""]
+          description: |
+            The active input, as the speakers tell it on connecting and
+            whenever it changes. Empty while it is not known, such as while
+            not connected.
         phase:
           type: string
           enum: [connected, searching, connecting, waiting, released]

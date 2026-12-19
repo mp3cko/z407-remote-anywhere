@@ -124,19 +124,20 @@ type Manager struct {
 	wake chan struct{} // signalled when the current connection is lost
 	turn chan struct{} // signalled by Release and Reconnect
 
-	mu        sync.Mutex
-	released  bool               // between Release and Reconnect
-	asleep    bool               // between Sleep and Wake
-	cancel    context.CancelFunc // ends the attempt under way
-	link      Link
-	connected bool
-	phase     string // of the attempt under way; "" = none is
-	found     bool   // the latest attempt has seen the speakers
-	problem   string // what went wrong with the last attempt; "" = nothing
-	dropped   bool   // current attempt lost its connection
-	pendingKA bool   // keep-alive received before Dial returned
-	attempt   int    // generation of the current attempt; stale callbacks are ignored
-	volume    int
+	mu         sync.Mutex
+	released   bool               // between Release and Reconnect
+	asleep     bool               // between Sleep and Wake
+	cancel     context.CancelFunc // ends the attempt under way
+	link       Link
+	connected  bool
+	phase      string // of the attempt under way; "" = none is
+	found      bool   // the latest attempt has seen the speakers
+	problem    string // what went wrong with the last attempt; "" = nothing
+	dropped    bool   // current attempt lost its connection
+	pendingAck bool   // handshake answer received before Dial returned
+	input      string // active input as the speakers last told; "" = not yet
+	attempt    int    // generation of the current attempt; stale callbacks are ignored
+	volume     int
 }
 
 // NewManager returns a Manager that connects through d once Run is called.
@@ -350,8 +351,8 @@ func (m *Manager) connectOnce(ctx context.Context) bool {
 	}
 	m.cancel = cancel
 	old := m.link
-	m.link, m.connected, m.dropped, m.pendingKA = nil, false, false, false
-	m.phase, m.found = PhaseSearching, false
+	m.link, m.connected, m.dropped, m.pendingAck = nil, false, false, false
+	m.phase, m.found, m.input = PhaseSearching, false, ""
 	m.attempt++
 	id := m.attempt
 	m.mu.Unlock()
@@ -392,8 +393,8 @@ func (m *Manager) connectOnce(ctx context.Context) bool {
 	}
 	m.link, m.connected = l, true
 	m.phase, m.problem = "", ""
-	pending := m.pendingKA
-	m.pendingKA = false
+	pending := m.pendingAck
+	m.pendingAck = false
 	m.mu.Unlock()
 
 	if pending {
@@ -421,29 +422,34 @@ func (m *Manager) Found() bool {
 }
 
 func (m *Manager) reply(l Link) {
-	if err := l.Write(protocol.KeepAliveReply); err != nil {
+	if err := l.Write(protocol.HandshakeAck); err != nil {
 		m.fail(l)
 	}
 }
 
 func (m *Manager) onNotify(id int, data []byte) {
+	ready, isReady := protocol.ReadyInput(data)
+	changed, isChanged := protocol.ChangedInput(data)
 	m.mu.Lock()
 	if id != m.attempt {
 		m.mu.Unlock()
 		return
 	}
 	switch {
-	case bytes.Equal(data, protocol.NotifyKeepAlive):
+	case bytes.Equal(data, protocol.NotifyHandshake):
 		l := m.link
 		if l == nil {
-			m.pendingKA = true
+			m.pendingAck = true
 		}
 		m.mu.Unlock()
 		if l != nil {
 			m.reply(l)
 		}
-	case bytes.Equal(data, protocol.NotifyReady):
-		m.connected, m.dropped = true, false
+	case isReady:
+		m.connected, m.dropped, m.input = true, false, ready
+		m.mu.Unlock()
+	case isChanged:
+		m.input = changed
 		m.mu.Unlock()
 	default:
 		m.mu.Unlock()
@@ -480,6 +486,18 @@ func (m *Manager) Status() (connected bool, volume int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.connected, m.volume
+}
+
+// Input returns the active input (protocol.Bluetooth, Aux or USB) as the
+// speakers told it, or "" while not connected or not told yet. They tell it
+// at the end of the handshake and whenever it changes.
+func (m *Manager) Input() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.connected {
+		return ""
+	}
+	return m.input
 }
 
 // Progress tells more about a missing connection: the phase of the attempt

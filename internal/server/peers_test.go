@@ -124,7 +124,7 @@ func TestDisconnectAndReconnect(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if got := do(h, "GET", "/api/status").Body.String(); got != `{"connected":false,"note":"","phase":"released","problem":"","volume":40}`+"\n" {
+	if got := do(h, "GET", "/api/status").Body.String(); got != `{"connected":false,"input":"","note":"","phase":"released","problem":"","volume":40}`+"\n" {
 		t.Errorf("status while released: %s", got)
 	}
 	if rec := do(h, "POST", "/api/vol_up"); rec.Code != 404 {

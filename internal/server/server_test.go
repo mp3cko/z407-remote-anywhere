@@ -20,6 +20,7 @@ type fakeSpeaker struct {
 	mu        sync.Mutex
 	connected bool
 	volume    int
+	input     string
 	// Progress
 	phase   string
 	problem string
@@ -42,6 +43,11 @@ func (f *fakeSpeaker) Status() (bool, int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.connected, f.volume
+}
+func (f *fakeSpeaker) Input() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.input
 }
 func (f *fakeSpeaker) Progress() (string, string) {
 	f.mu.Lock()
@@ -199,10 +205,10 @@ func TestIndexByteIdentical(t *testing.T) {
 }
 
 func TestStatus(t *testing.T) {
-	for _, sp := range []*fakeSpeaker{{connected: true, volume: 55}, {}} {
+	for _, sp := range []*fakeSpeaker{{connected: true, volume: 55, input: "usb"}, {}} {
 		rec := do(New(sp, quiet), "GET", "/api/status")
 		m := decode(t, rec)
-		if rec.Code != 200 || len(m) != 5 || m["phase"] == "" || m["note"] != "" || m["problem"] != "" || m["connected"] != sp.connected || m["volume"] != float64(sp.volume) {
+		if rec.Code != 200 || len(m) != 6 || m["input"] != sp.input || m["phase"] == "" || m["note"] != "" || m["problem"] != "" || m["connected"] != sp.connected || m["volume"] != float64(sp.volume) {
 			t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
 		}
 	}

@@ -42,6 +42,9 @@ const notHoldingMsg = "This device does not hold the speakers: it is looking for
 // Speaker is the subset of speaker.Manager used by the HTTP handlers.
 type Speaker interface {
 	Status() (connected bool, volume int)
+	// Input is the active input: "bluetooth", "aux", "usb", or "" while it
+	// is not known.
+	Input() string
 	// Progress tells more while not connected: the phase of the attempt
 	// under way ("searching", "connecting", or "" between attempts), and
 	// what went wrong with the last one.
@@ -189,7 +192,7 @@ func (s *srv) status(w http.ResponseWriter, _ *http.Request) {
 		note = s.notice.Get()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"connected": connected, "note": note, "phase": phase, "problem": problem, "volume": vol,
+		"connected": connected, "input": s.sp.Input(), "note": note, "phase": phase, "problem": problem, "volume": vol,
 	})
 }
 

@@ -77,20 +77,20 @@ class SpeakerManagerTest {
     }
 
     @Test
-    fun keepAliveIsAnswered() {
+    fun handshakeAnswerIsAcknowledged() {
         val d = FakeDialer()
         val r = start(d)
         r.waitConnected()
-        d.events(0).onNotify(Protocol.NOTIFY_KEEP_ALIVE)
+        d.events(0).onNotify(Protocol.NOTIFY_HANDSHAKE)
         d.events(0).onNotify(byteArrayOf(1, 2, 3)) // unknown notifications are ignored
-        d.events(0).onNotify(Protocol.NOTIFY_KEEP_ALIVE)
+        d.events(0).onNotify(Protocol.NOTIFY_HANDSHAKE)
         assertEquals(listOf("8405", "8400", "8400"), d.link(0)!!.written())
         assertTrue(r.manager.status().connected)
     }
 
     @Test
-    fun keepAliveDuringDialIsAnsweredAfterTheHandshake() {
-        val d = FakeDialer(prepare = { _, events -> events.onNotify(Protocol.NOTIFY_KEEP_ALIVE) })
+    fun handshakeAnswerDuringDialIsAcknowledgedAfterTheHandshake() {
+        val d = FakeDialer(prepare = { _, events -> events.onNotify(Protocol.NOTIFY_HANDSHAKE) })
         val r = start(d)
         r.waitConnected()
         eventually("deferred reply") { d.link(0)!!.written() == listOf("8405", "8400") }
@@ -107,8 +107,30 @@ class SpeakerManagerTest {
         d.link(0)!!.writeError = null
         // ...and the speaker's ready notification on the same link restores it,
         // unless the manager has already moved on to a new attempt.
-        d.events(0).onNotify(Protocol.NOTIFY_READY)
+        d.events(0).onNotify(byteArrayOf(0xd4.toByte(), 0, 1))
         r.waitConnected()
+    }
+
+    @Test
+    fun inputFollowsTheSpeakers() {
+        val d = FakeDialer()
+        val r = start(d)
+        r.waitConnected()
+        assertEquals("", r.manager.status().input)
+        for ((data, want) in listOf(
+            byteArrayOf(0xd4.toByte(), 0, 2) to "aux", // on connecting
+            byteArrayOf(0xcf.toByte(), 0x0b) to "aux", // not about the input
+            byteArrayOf(0xc1.toByte(), 3) to "aux", // command received, not switched yet
+            byteArrayOf(0xcf.toByte(), 6) to "usb",
+            byteArrayOf(0xcf.toByte(), 4) to "bluetooth",
+        )) {
+            d.events(0).onNotify(data)
+            assertEquals(hex(data), want, r.manager.status().input)
+        }
+        // The next connection starts without the old one's input.
+        d.events(0).onDisconnect()
+        eventually("reconnect") { d.dialCount() >= 2 && r.manager.status().connected }
+        assertEquals("", r.manager.status().input)
     }
 
     @Test
@@ -191,7 +213,7 @@ class SpeakerManagerTest {
         eventually("reconnect") { d.dialCount() >= 2 && r.manager.status().connected }
         // A late event of the old connection must not disturb the new one.
         d.events(0).onDisconnect()
-        d.events(0).onNotify(Protocol.NOTIFY_KEEP_ALIVE)
+        d.events(0).onNotify(Protocol.NOTIFY_HANDSHAKE)
         assertTrue(r.manager.status().connected)
         assertEquals(listOf("8405"), d.link(1)!!.written())
     }
@@ -281,7 +303,7 @@ class SpeakerManagerTest {
                     } catch (_: IOException) {
                     }
                     r.manager.status()
-                    d.events(0).onNotify(Protocol.NOTIFY_KEEP_ALIVE)
+                    d.events(0).onNotify(Protocol.NOTIFY_HANDSHAKE)
                 }
             }.apply { start() }
         }

@@ -40,6 +40,7 @@ func (f *fakeBackend) Release()                { f.released.Store(true) }
 func (f *fakeBackend) Reconnect()              { f.released.Store(false) }
 func (f *fakeBackend) Run(ctx context.Context) { close(f.ran); <-ctx.Done(); close(f.done) }
 func (f *fakeBackend) Status() (bool, int)     { return !f.released.Load(), 42 }
+func (f *fakeBackend) Input() string           { return "" }
 func (f *fakeBackend) Progress() (string, string) {
 	if f.released.Load() {
 		return "released", ""

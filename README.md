@@ -121,7 +121,7 @@ Every copy of the app, Android included, answers the same HTTP API the remote's 
 ```bash
 curl -X POST http://192.168.1.50:2407/api/vol_up      # volume up
 curl -X POST http://192.168.1.50:2407/api/play_pause  # play or pause
-curl http://192.168.1.50:2407/api/status              # {"connected":true,"note":"","phase":"connected","problem":"","volume":55}
+curl http://192.168.1.50:2407/api/status              # {"connected":true,"input":"usb","note":"","phase":"connected","problem":"","volume":55}
 ```
 
 The commands are `vol_up`, `vol_down`, `bass_up`, `bass_down`, `play_pause`, `next_speaker`, `prev_speaker`, `input_bluetooth`, `input_aux`, `input_usb`, `bluetooth_pair` and `factory_reset`. While the app is not connected to the speakers they answer 404. Other endpoints read the log, edit the Devices list and hand the speakers between devices.

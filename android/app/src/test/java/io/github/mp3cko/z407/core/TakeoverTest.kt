@@ -286,7 +286,7 @@ class TakeoverTest {
 
     @Test
     fun phaseOfAStatus() {
-        assertEquals("released", Takeover.phaseOf("{\"connected\":false,\"note\":\"\",\"phase\":\"released\",\"problem\":\"\",\"volume\":50}"))
+        assertEquals("released", Takeover.phaseOf("{\"connected\":false,\"input\":\"\",\"note\":\"\",\"phase\":\"released\",\"problem\":\"\",\"volume\":50}"))
         assertEquals("connected", Takeover.phaseOf("{\"phase\": \"connected\"}"))
         assertEquals(null, Takeover.phaseOf("{\"success\":true}"))
         assertEquals(null, Takeover.phaseOf("404 page not found"))

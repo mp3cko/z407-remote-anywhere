@@ -10,7 +10,7 @@ import (
 func TestCommandBytes(t *testing.T) {
 	cases := map[string]Command{
 		"8405": Handshake,
-		"8400": KeepAliveReply,
+		"8400": HandshakeAck,
 		"8000": BassUp,
 		"8001": BassDown,
 		"8002": VolumeUp,
@@ -32,12 +32,39 @@ func TestCommandBytes(t *testing.T) {
 }
 
 func TestNotificationsAndUUIDs(t *testing.T) {
-	if hex.EncodeToString(NotifyKeepAlive) != "d40501" || hex.EncodeToString(NotifyReady) != "d40001" {
+	if hex.EncodeToString(NotifyHandshake) != "d40501" {
 		t.Fatal("notify bytes")
 	}
 	if ServiceUUID != "0000fdc2-0000-1000-8000-00805f9b34fb" ||
 		CommandUUID != "c2e758b9-0e78-41e0-b0cb-98a593193fc5" ||
 		ResponseUUID != "b84ac9c6-29c5-46d4-bba1-9d534784330f" {
 		t.Fatal("uuid mismatch")
+	}
+}
+
+// The notifications were recorded from real speakers. cf0b comes with every
+// handshake and c102 confirms a command: neither tells the active input.
+func TestInputNotifications(t *testing.T) {
+	for _, c := range []struct{ data, ready, changed string }{
+		{"d40001", Bluetooth, ""},
+		{"d40002", Aux, ""},
+		{"d40003", USB, ""},
+		{"cf04", "", Bluetooth},
+		{"cf05", "", Aux},
+		{"cf06", "", USB},
+		{"cf0b", "", ""},
+		{"c102", "", ""},
+		{"d40501", "", ""},
+		{"d40004", "", ""},
+		{"d400", "", ""},
+		{"", "", ""},
+	} {
+		data, _ := hex.DecodeString(c.data)
+		if in, ok := ReadyInput(data); in != c.ready || ok != (c.ready != "") {
+			t.Errorf("ReadyInput(%s) = %q, %v", c.data, in, ok)
+		}
+		if in, ok := ChangedInput(data); in != c.changed || ok != (c.changed != "") {
+			t.Errorf("ChangedInput(%s) = %q, %v", c.data, in, ok)
+		}
 	}
 }
